@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مشغّل موسيقى محلي</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --surface: rgba(18, 24, 38, 0.82);
+      --surface-2: rgba(255, 255, 255, 0.04);
+      --border: rgba(255, 255, 255, 0.08);
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --danger: #f87171;
+      --success: #4ade80;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      filter: blur(100px);
+      opacity: 0.22;
+      z-index: -1;
+      pointer-events: none;
+    }
+    body::before { background: var(--accent); top: -80px; right: -80px; }
+    body::after { background: var(--accent-2); bottom: -80px; left: -80px; }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 26px 22px;
+      box-shadow: 0 28px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .hidden { display: none !important; }
+
+    .auth-header { text-align: center; margin-bottom: 4px; }
+    .auth-header h1 { font-size: 1.35rem; margin-bottom: 6px; }
+    .auth-header p { font-size: 0.85rem; color: var(--muted); }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 5px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #060911;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 0.84rem; color: var(--muted); }
+    .field input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(7, 9, 14, 0.65);
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .field input:focus { border-color: var(--accent); }
+
+    .primary-btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 13px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #060911;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s;
+    }
+    .primary-btn:active { transform: scale(0.98); }
+
+    .auth-msg {
+      text-align: center;
+      font-size: 0.83rem;
+      color: var(--danger);
+      min-height: 18px;
+    }
+    .msg-success { color: var(--success) !important; }
+
+    .user-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .user-name { font-size: 0.9rem; font-weight: 600; color: var(--text); }
+    .user-name span { color: var(--accent); }
+    .bar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .small-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: 0.2s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .small-btn:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.22); }
+    .small-btn.accent:hover { color: var(--accent); border-color: rgba(56, 189, 248, 0.45); }
+    .small-btn.logout:hover { color: var(--danger); border-color: rgba(248, 113, 113, 0.4); }
+
+    .upload-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: 1.5px dashed rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 16px;
+      padding: 12px 14px;
+      color: var(--muted);
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    .upload-box:hover {
+      border-color: var(--accent);
+      color: var(--text);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .upload-box svg { width: 18px; height: 18px; stroke: currentColor; flex-shrink: 0; }
+    input[type="file"] { display: none; }
+
+    .artwork-wrap { display: flex; justify-content: center; margin: 2px 0; }
+    .disc {
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, #0f172a 0 22%, #1e293b 23% 36%, #0b1120 37% 65%, #1e293b 66% 100%);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), 0 0 28px rgba(56, 189, 248, 0.12);
+      display: grid;
+      place-items: center;
+      animation: spin 10s linear infinite;
+      animation-play-state: paused;
+    }
+    .disc.playing {
+      animation-play-state: running;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), 0 0 40px rgba(56, 189, 248, 0.28);
+    }
+    .disc-center {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+    }
+    .disc-center svg { width: 20px; height: 20px; fill: #07090e; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .track-info { text-align: center; }
+    .track-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+    .track-subtitle { font-size: 0.8rem; color: var(--muted); }
+
+    .seek-wrap { display: flex; flex-direction: column; gap: 6px; }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      outline: none;
+      cursor: pointer;
+      direction: ltr;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+    }
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--muted);
+      direction: ltr;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls { display: flex; align-items: center; justify-content: center; gap: 18px; }
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .icon-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.09); }
+    .icon-btn.active {
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.5);
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .icon-btn svg { width: 19px; height: 19px; }
+
+    .play-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #060911;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 12px 26px rgba(56, 189, 248, 0.35);
+      transition: transform 0.15s, opacity 0.2s;
+    }
+    .play-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+    .play-btn svg { width: 26px; height: 26px; fill: currentColor; }
+
+    .library {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .library-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: var(--muted); }
+    .song-list { display: flex; flex-direction: column; gap: 8px; max-height: 185px; overflow-y: auto; padding-left: 2px; }
+    .song-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .song-item:hover { background: rgba(255, 255, 255, 0.07); }
+    .song-item.active { border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.12); }
+    .song-name { font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+    .song-actions { display: flex; align-items: center; gap: 4px; }
+    .mini-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.78rem;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
+    .mini-btn.edit:hover { color: var(--accent); background: rgba(56, 189, 248, 0.12); }
+    .mini-btn.del:hover { color: var(--danger); background: rgba(248, 113, 113, 0.12); }
+    .empty-msg { text-align: center; font-size: 0.82rem; color: var(--muted); padding: 10px 0; }
+    .hint { text-align: center; font-size: 0.74rem; color: var(--muted); opacity: 0.8; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      z-index: 60;
+    }
+    .modal {
+      width: 100%;
+      max-width: 360px;
+      background: #111724;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .modal h2 { font-size: 1.08rem; }
+    .modal input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(7, 9, 14, 0.75);
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .modal input:focus { border-color: var(--accent); }
+    .modal-actions { display: flex; gap: 10px; }
+    .modal-btn {
+      flex: 1;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .modal-btn.primary {
+      border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #060911;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="authView">
+    <div class="auth-header">
+      <h1>مشغّل الموسيقى المحلي</h1>
+      <p>سجّل دخولك لحفظ أغانيك داخل المتصفح دون إعادة رفعها</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="loginTab" type="button">تسجيل الدخول</button>
+      <button class="tab-btn" id="registerTab" type="button">إنشاء حساب</button>
+    </div>
+
+    <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="field">
+        <label for="usernameInput">اسم المستخدم</label>
+        <input id="usernameInput" type="text" placeholder="مثال: ali" required autocomplete="username" />
+      </div>
+      <div class="field">
+        <label for="passwordInput">كلمة المرور</label>
+        <input id="passwordInput" type="password" placeholder="••••••" required autocomplete="current-password" />
+      </div>
+      <div class="auth-msg" id="authMsg"></div>
+      <button class="primary-btn" id="authSubmitBtn" type="submit">دخول</button>
+    </form>
+
+    <a class="small-btn accent" href="https://www.instagram.com/i6sz_?fqnt=MWU2cnNwMW5lb2Y1aQ%3D%3D&utm_source=qr" target="_blank" rel="noopener noreferrer" style="justify-content:center; padding:10px;">
+      تواصل مع المطور (إنستغرام)
+    </a>
+
+    <div class="hint">الحفظ يتم محلياً على هذا الجهاز والمتصفح فقط</div>
+  </div>
+
+  <div class="card hidden" id="playerView">
+    <div class="user-bar">
+      <div class="user-name">مرحباً، <span id="currentUserLabel"></span></div>
+      <div class="bar-actions">
+        <button class="small-btn accent" id="openPassBtn" type="button">كلمة السر</button>
+        <a class="small-btn accent" href="https://www.instagram.com/i6sz_?fqnt=MWU2cnNwMW5lb2Y1aQ%3D%3D&utm_source=qr" target="_blank" rel="noopener noreferrer">إنستغرام</a>
+        <button class="small-btn logout" id="logoutBtn" type="button">خروج</button>
+      </div>
+    </div>
+
+    <label class="upload-box" for="audioFile">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <span>إضافة وحفظ أغنية جديدة (MP3 / WAV / OGG)</span>
+      <input id="audioFile" type="file" accept="audio/*" />
+    </label>
+
+    <div class="artwork-wrap">
+      <div class="disc" id="disc">
+        <div class="disc-center">
+          <svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="track-info">
+      <div class="track-title" id="trackTitle">اختر أو أضف أغنية</div>
+      <div class="track-subtitle" id="trackStatus">جاهز للتشغيل</div>
+    </div>
+
+    <div class="seek-wrap">
+      <input id="seekBar" type="range" min="0" max="100" value="0" step="0.1" />
+      <div class="time-row">
+        <span id="currentTime">00:00</span>
+        <span id="duration">00:00</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="icon-btn" id="restartBtn" type="button" title="إعادة من البداية">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="19 20 9 12 19 4 19 20"/>
+          <line x1="5" y1="19" x2="5" y2="5"/>
+        </svg>
+      </button>
+
+      <button class="play-btn" id="playBtn" type="button" disabled title="تشغيل / إيقاف مؤقت">
+        <svg id="playIcon" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+      </button>
+
+      <button class="icon-btn" id="loopBtn" type="button" title="تكرار الأغنية">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="17 1 21 5 17 9"/>
+          <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+          <polyline points="7 23 3 19 7 15"/>
+          <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="library">
+      <div class="library-head">
+        <span>أغانيّ المحفوظة</span>
+        <span id="songsCount">0</span>
+      </div>
+      <div class="song-list" id="songList">
+        <div class="empty-msg">لا توجد أغاني محفوظة بعد</div>
+      </div>
+    </div>
+
+    <div class="hint">التحكم بالصوت عبر أزرار الجهاز</div>
+    <audio id="audio" preload="metadata" playsinline></audio>
+  </div>
+
+  <div class="modal-backdrop hidden" id="nameModal" role="dialog" aria-modal="true">
+    <form class="modal" id="nameForm">
+      <h2 id="nameModalTitle">اسم الأغنية</h2>
+      <input id="songNameInput" type="text" placeholder="اكتب اسم الأغنية..." required maxlength="120" />
+      <div class="modal-actions">
+        <button class="modal-btn primary" type="submit">حفظ</button>
+        <button class="modal-btn" id="cancelNameBtn" type="button">إلغاء</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal-backdrop hidden" id="passModal" role="dialog" aria-modal="true">
+    <form class="modal" id="passForm">
+      <h2>تغيير كلمة المرور</h2>
+      <div class="field">
+        <label for="oldPassInput">كلمة المرور القديمة</label>
+        <input id="oldPassInput" type="password" required autocomplete="current-password" />
+      </div>
+      <div class="field">
+        <label for="newPassInput">كلمة المرور الجديدة</label>
+        <input id="newPassInput" type="password" required minlength="3" autocomplete="new-password" />
+      </div>
+      <div class="auth-msg" id="passMsg"></div>
+      <div class="modal-actions">
+        <button class="modal-btn primary" type="submit">تحديث</button>
+        <button class="modal-btn" id="cancelPassBtn" type="button">إلغاء</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const USERS_KEY = 'music_app_users_v1';
+    const SESSION_KEY = 'music_app_session_v1';
+
+    let authMode = 'login';
+    let currentUser = null;
+    let activeSongId = null;
+    let currentUrl = null;
+    let db = null;
+
+    let pendingFile = null;
+    let editingSong = null;
+
+    const authView = document.getElementById('authView');
+    const playerView = document.getElementById('playerView');
+    const loginTab = document.getElementById('loginTab');
+    const registerTab = document.getElementById('registerTab');
+    const authForm = document.getElementById('authForm');
+    const usernameInput = document.getElementById('usernameInput');
+    const passwordInput = document.getElementById('passwordInput');
+    const authMsg = document.getElementById('authMsg');
+    const authSubmitBtn = document.getElementById('authSubmitBtn');
+    const currentUserLabel = document.getElementById('currentUserLabel');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    const nameModal = document.getElementById('nameModal');
+    const nameForm = document.getElementById('nameForm');
+    const nameModalTitle = document.getElementById('nameModalTitle');
+    const songNameInput = document.getElementById('songNameInput');
+    const cancelNameBtn = document.getElementById('cancelNameBtn');
+
+    const passModal = document.getElementById('passModal');
+    const passForm = document.getElementById('passForm');
+    const openPassBtn = document.getElementById('openPassBtn');
+    const cancelPassBtn = document.getElementById('cancelPassBtn');
+    const oldPassInput = document.getElementById('oldPassInput');
+    const newPassInput = document.getElementById('newPassInput');
+    const passMsg = document.getElementById('passMsg');
+
+    const audio = document.getElementById('audio');
+    const fileInput = document.getElementById('audioFile');
+    const trackTitle = document.getElementById('trackTitle');
+    const trackStatus = document.getElementById('trackStatus');
+    const disc = document.getElementById('disc');
+    const playBtn = document.getElementById('playBtn');
+    const playIcon = document.getElementById('playIcon');
+    const loopBtn = document.getElementById('loopBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const seekBar = document.getElementById('seekBar');
+    const currentTimeEl = document.getElementById('currentTime');
+    const durationEl = document.getElementById('duration');
+    const songListEl = document.getElementById('songList');
+    const songsCountEl = document.getElementById('songsCount');
+
+    function showAuth() {
+      playerView.classList.add('hidden');
+      authView.classList.remove('hidden');
+    }
+
+    function showPlayer() {
+      authView.classList.add('hidden');
+      playerView.classList.remove('hidden');
+    }
+
+    const safeStorageGet = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+    const safeStorageSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+    const safeStorageDel = (k) => { try { localStorage.removeItem(k); } catch (_) {} };
+
+    const getUsers = () => {
+      try { return JSON.parse(safeStorageGet(USERS_KEY) || '{}') || {}; }
+      catch (_) { return {}; }
+    };
+    const saveUsers = (u) => safeStorageSet(USERS_KEY, JSON.stringify(u));
+    const hashPass = (str) => btoa(unescape(encodeURIComponent(str + '_local_salt')));
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      authMsg.textContent = '';
+      authMsg.classList.remove('msg-success');
+      loginTab.classList.toggle('active', mode === 'login');
+      registerTab.classList.toggle('active', mode === 'register');
+      authSubmitBtn.textContent = mode === 'login' ? 'دخول' : 'إنشاء حساب';
+    }
+
+    loginTab.addEventListener('click', () => setAuthMode('login'));
+    registerTab.addEventListener('click', () => setAuthMode('register'));
+
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = usernameInput.value.trim().toLowerCase();
+      const password = passwordInput.value;
+      if (username.length < 2 || password.length < 3) {
+        authMsg.textContent = 'أدخل اسم مستخدم وكلمة مرور صالحة (3 أحرف على الأقل)';
+        return;
+      }
+
+      const users = getUsers();
+      if (authMode === 'register') {
+        if (users[username]) {
+          authMsg.textContent = 'اسم المستخدم موجود مسبقاً';
+          return;
+        }
+        users[username] = hashPass(password);
+        saveUsers(users);
+      } else {
+        if (!users[username] || users[username] !== hashPass(password)) {
+          authMsg.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة';
+          return;
+        }
+      }
+
+      safeStorageSet(SESSION_KEY, username);
+      await enterApp(username);
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      audio.pause();
+      audio.src = '';
+      if (currentUrl) URL.revokeObjectURL(currentUrl);
+      currentUrl = null;
+      activeSongId = null;
+      currentUser = null;
+      safeStorageDel(SESSION_KEY);
+      passwordInput.value = '';
+      showAuth();
+    });
+
+    function closePassModal() {
+      passModal.classList.add('hidden');
+      oldPassInput.value = '';
+      newPassInput.value = '';
+      passMsg.textContent = '';
+      passMsg.classList.remove('msg-success');
+    }
+
+    openPassBtn.addEventListener('click', () => {
+      passMsg.textContent = '';
+      passMsg.classList.remove('msg-success');
+      passModal.classList.remove('hidden');
+      setTimeout(() => oldPassInput.focus(), 30);
+    });
+    cancelPassBtn.addEventListener('click', closePassModal);
+    passModal.addEventListener('click', (e) => { if (e.target === passModal) closePassModal(); });
+
+    passForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+      const oldPass = oldPassInput.value;
+      const newPass = newPassInput.value;
+
+      if (newPass.length < 3) {
+        passMsg.textContent = 'كلمة المرور الجديدة يجب أن تكون 3 أحرف على الأقل';
+        return;
+      }
+
+      const users = getUsers();
+      if (!users[currentUser] || users[currentUser] !== hashPass(oldPass)) {
+        passMsg.textContent = 'كلمة المرور القديمة غير صحيحة';
+        return;
+      }
+
+      users[currentUser] = hashPass(newPass);
+      saveUsers(users);
+      passMsg.textContent = 'تم تحديث كلمة المرور بنجاح';
+      passMsg.classList.add('msg-success');
+      setTimeout(closePassModal, 800);
+    });
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('no indexedDB'));
+        const req = indexedDB.open('LocalMusicPlayerDB', 1);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('songs')) {
+            const store = d.createObjectStore('songs', { keyPath: 'id', autoIncrement: true });
+            store.createIndex('user', 'user', { unique: false });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function saveSongToDB(user, file, customName) {
+      return new Promise((resolve, reject) => {
+        if (!db) return reject(new Error('no db'));
+        const tx = db.transaction('songs', 'readwrite');
+        const store = tx.objectStore('songs');
+        const record = {
+          user,
+          name: customName.trim() || file.name.replace(/\.[^/.]+$/, ''),
+          type: file.type || 'audio/mpeg',
+          blob: file,
+          createdAt: Date.now()
+        };
+        const req = store.add(record);
+        req.onsuccess = () => resolve({ ...record, id: req.result });
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function updateSongNameInDB(song, newName) {
+      return new Promise((resolve, reject) => {
+        if (!db) return reject(new Error('no db'));
+        const tx = db.transaction('songs', 'readwrite');
+        const store = tx.objectStore('songs');
+        const updated = { ...song, name: newName.trim() };
+        const req = store.put(updated);
+        req.onsuccess = () => resolve(updated);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function getUserSongs(user) {
+      return new Promise((resolve, reject) => {
+        if (!db) return resolve([]);
+        const tx = db.transaction('songs', 'readonly');
+        const idx = tx.objectStore('songs').index('user');
+        const req = idx.getAll(user);
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function deleteSongFromDB(id) {
+      return new Promise((resolve, reject) => {
+        if (!db) return resolve();
+        const tx = db.transaction('songs', 'readwrite');
+        const req = tx.objectStore('songs').delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    const formatTime = (sec) => {
+      if (!Number.isFinite(sec)) return '00:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    };
+
+    const setPlayIcon = (isPlaying) => {
+      playIcon.innerHTML = isPlaying
+        ? '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'
+        : '<polygon points="6 4 20 12 6 20 6 4"/>';
+    };
+
+    function openNameModal({ title, initialValue, file = null, song = null }) {
+      pendingFile = file;
+      editingSong = song;
+      nameModalTitle.textContent = title;
+      songNameInput.value = initialValue;
+      nameModal.classList.remove('hidden');
+      setTimeout(() => { songNameInput.focus(); songNameInput.select(); }, 30);
+    }
+
+    function closeNameModal() {
+      nameModal.classList.add('hidden');
+      pendingFile = null;
+      editingSong = null;
+      songNameInput.value = '';
+    }
+
+    cancelNameBtn.addEventListener('click', closeNameModal);
+    nameModal.addEventListener('click', (e) => { if (e.target === nameModal) closeNameModal(); });
+
+    nameForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const chosenName = songNameInput.value.trim();
+      if (!chosenName || !currentUser) return;
+
+      if (pendingFile) {
+        const fileToSave = pendingFile;
+        closeNameModal();
+        try {
+          const saved = await saveSongToDB(currentUser, fileToSave, chosenName);
+          await renderSongList();
+          playSongRecord(saved);
+        } catch (_) {
+          if (currentUrl) URL.revokeObjectURL(currentUrl);
+          currentUrl = URL.createObjectURL(fileToSave);
+          audio.src = currentUrl;
+          trackTitle.textContent = chosenName;
+          playBtn.disabled = false;
+          audio.play().catch(() => {});
+        }
+      } else if (editingSong) {
+        const target = editingSong;
+        closeNameModal();
+        try {
+          const updated = await updateSongNameInDB(target, chosenName);
+          if (activeSongId === updated.id) trackTitle.textContent = updated.name;
+          await renderSongList();
+        } catch (_) {}
+      }
+    });
+
+    function playSongRecord(song) {
+      if (currentUrl) URL.revokeObjectURL(currentUrl);
+      currentUrl = URL.createObjectURL(song.blob);
+      activeSongId = song.id;
+      audio.src = currentUrl;
+      trackTitle.textContent = song.name;
+      trackStatus.textContent = 'جاري التشغيل...';
+      playBtn.disabled = false;
+      highlightActiveSong();
+      audio.play().catch(() => { trackStatus.textContent = 'اضغط تشغيل للبدء'; });
+    }
+
+    function highlightActiveSong() {
+      document.querySelectorAll('.song-item').forEach((el) => {
+        el.classList.toggle('active', Number(el.dataset.id) === activeSongId);
+      });
+    }
+
+    async function renderSongList() {
+      let songs = [];
+      try { songs = await getUserSongs(currentUser); } catch (_) { songs = []; }
+      songsCountEl.textContent = songs.length;
+      songListEl.innerHTML = '';
+
+      if (songs.length === 0) {
+        songListEl.innerHTML = '<div class="empty-msg">لا توجد أغاني محفوظة بعد</div>';
+        return;
+      }
+
+      songs.forEach((song) => {
+        const item = document.createElement('div');
+        item.className = 'song-item';
+        item.dataset.id = song.id;
+        if (song.id === activeSongId) item.classList.add('active');
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'song-name';
+        nameEl.textContent = song.name;
+
+        const actions = document.createElement('div');
+        actions.className = 'song-actions';
+
+        const editBtn = document.createElement('button');
+        editBtn.className = 'mini-btn edit';
+        editBtn.type = 'button';
+        editBtn.textContent = 'تعديل';
+        editBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openNameModal({ title: 'تعديل اسم الأغنية', initialValue: song.name, song });
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'mini-btn del';
+        delBtn.type = 'button';
+        delBtn.textContent = 'حذف';
+        delBtn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          await deleteSongFromDB(song.id);
+          if (activeSongId === song.id) {
+            audio.pause();
+            audio.src = '';
+            activeSongId = null;
+            playBtn.disabled = true;
+            trackTitle.textContent = 'اختر أو أضف أغنية';
+            trackStatus.textContent = 'جاهز للتشغيل';
+          }
+          renderSongList();
+        });
+
+        actions.append(editBtn, delBtn);
+        item.addEventListener('click', () => playSongRecord(song));
+        item.append(nameEl, actions);
+        songListEl.appendChild(item);
+      });
+    }
+
+    async function enterApp(username) {
+      currentUser = username;
+      currentUserLabel.textContent = username;
+      showPlayer();
+      try {
+        if (!db) db = await openDB();
+      } catch (_) {
+        db = null;
+      }
+      await renderSongList();
+    }
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !currentUser) return;
+      const defaultName = file.name.replace(/\.[^/.]+$/, '');
+      fileInput.value = '';
+      openNameModal({ title: 'اسم الأغنية عند الحفظ', initialValue: defaultName, file });
+    });
+
+    playBtn.addEventListener('click', () => {
+      if (audio.paused) audio.play().catch(() => {});
+      else audio.pause();
+    });
+
+    restartBtn.addEventListener('click', () => {
+      if (!audio.src) return;
+      audio.currentTime = 0;
+      if (audio.paused) audio.play().catch(() => {});
+    });
+
+    audio.addEventListener('play', () => {
+      setPlayIcon(true);
+      disc.classList.add('playing');
+      trackStatus.textContent = 'قيد التشغيل';
+    });
+
+    audio.addEventListener('pause', () => {
+      setPlayIcon(false);
+      disc.classList.remove('playing');
+      trackStatus.textContent = 'متوقف مؤقتاً';
+    });
+
+    loopBtn.addEventListener('click', () => {
+      audio.loop = !audio.loop;
+      loopBtn.classList.toggle('active', audio.loop);
+      trackStatus.textContent = audio.loop ? 'التكرار مفعّل' : (audio.paused ? 'متوقف مؤقتاً' : 'قيد التشغيل');
+    });
+
+    audio.addEventListener('loadedmetadata', () => { durationEl.textContent = formatTime(audio.duration); });
+    audio.addEventListener('timeupdate', () => {
+      currentTimeEl.textContent = formatTime(audio.currentTime);
+      if (audio.duration) seekBar.value = (audio.currentTime / audio.duration) * 100;
+    });
+
+    seekBar.addEventListener('input', () => {
+      if (audio.duration) audio.currentTime = (Number(seekBar.value) / 100) * audio.duration;
+    });
+
+    (async () => {
+      try {
+        const savedSession = safeStorageGet(SESSION_KEY);
+        if (savedSession) {
+          await enterApp(savedSession);
+        } else {
+          showAuth();
+        }
+      } catch (_) {
+        showAuth();
+      }
+    })();
+  </script>
+</body>
+</html>
